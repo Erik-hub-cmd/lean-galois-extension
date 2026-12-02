@@ -1,0 +1,9 @@
+import GaloisUtv.LemmaB
+import GaloisUtv.Sats1
+import GaloisUtv.TruncSquare
+import GaloisUtv.Small
+import GaloisUtv.SnubHex
+import GaloisUtv.TruncTrihex
+import GaloisUtv.Sats2
+import GaloisUtv.Graph
+import GaloisUtv.Sanity

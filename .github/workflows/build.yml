@@ -1,0 +1,41 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with Lake (uses the Mathlib cache)
+        uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: true
+      - name: Print the axioms of the main theorems
+        run: |
+          set -o pipefail
+          lake env lean Axioms.lean | tee axioms.txt
+          lake env lean AxiomsUtv.lean | tee -a axioms.txt
+      - name: Check that only the standard axioms are used
+        run: |
+          n_print=$(cat Axioms.lean AxiomsUtv.lean | grep -c '^#print axioms')
+          n_ok=$(grep -cE "(depends on axioms: \[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]|does not depend on any axioms)$" axioms.txt || true)
+          echo "theorems: $n_print, with standard axioms only: $n_ok"
+          if [ "$n_print" != "$n_ok" ]; then
+            echo "Some theorem uses a non-standard axiom (or sorryAx):"
+            grep -vE "(depends on axioms: \[(propext|Classical.choice|Quot.sound)(, (propext|Classical.choice|Quot.sound))*\]|does not depend on any axioms)$" axioms.txt
+            exit 1
+          fi
+      - name: Check that there is no sorry
+        run: |
+          if grep -rnw --include='*.lean' -e 'sorry' -e 'admit' -e 'native_decide' LeanGalois GaloisUtv LeanGalois.lean GaloisUtv.lean; then
+            echo "Found sorry/admit/native_decide"; exit 1
+          fi
+          if grep -rn --include='*.lean' -E '^\s*(private |protected )?axiom ' LeanGalois GaloisUtv; then
+            echo "Found a new axiom"; exit 1
+          fi
+      - name: Check that STATEMENTS.md is up to date (regenerated from the source, no diff allowed)
+        run: python3 scripts/check_statements.py
